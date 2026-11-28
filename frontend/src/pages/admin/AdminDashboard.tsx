@@ -16,6 +16,9 @@ import { getDoctorPhoto } from '../../utils/assets';
 export const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+  useEffect(() => {
+  window.scrollTo(0, 0);
+}, [activeTab]);
   const [analytics, setAnalytics] = useState<HospitalAnalytics | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);

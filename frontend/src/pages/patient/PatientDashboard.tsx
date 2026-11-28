@@ -22,6 +22,9 @@ export const PatientDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState(
     searchParams.get('tab') || 'overview'
   );
+useEffect(() => {
+  window.scrollTo(0, 0);
+}, [activeTab]);
 
   const [healthCard, setHealthCard] = useState<DigitalHealthCard | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
