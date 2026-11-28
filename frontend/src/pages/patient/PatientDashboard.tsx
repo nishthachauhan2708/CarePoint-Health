@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { 
-  CreditCard, Calendar, Clock, FileText, CheckCircle, 
-  AlertCircle, ChevronRight, User, Stethoscope, Building2, 
+import { useSearchParams } from 'react-router-dom';
+import {
+  CreditCard, Calendar, Clock, FileText, CheckCircle,
+  AlertCircle, ChevronRight, User, Stethoscope, Building2,
   X, Phone, Heart, Activity, ArrowRight, ShieldCheck, Download,
   Edit3, MapPin, Droplets, QrCode, RefreshCw, Bell, Sparkles,
   ArrowUpRight
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { 
-  Appointment, Department, Doctor, DigitalHealthCard, 
-  Prescription, QueueStatus 
+import {
+  Appointment, Department, Doctor, DigitalHealthCard,
+  Prescription, QueueStatus
 } from '../../types';
 import { Sidebar } from '../../components/common/Sidebar';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +18,11 @@ import { useAuth } from '../../context/AuthContext';
 export const PatientDashboard: React.FC = () => {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState('overview');
+
+  const [activeTab, setActiveTab] = useState(
+    searchParams.get('tab') || 'overview'
+  );
+
   const [healthCard, setHealthCard] = useState<DigitalHealthCard | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -29,7 +33,16 @@ export const PatientDashboard: React.FC = () => {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab) {
+    const validTabs = [
+      'overview',
+      'book',
+      'queue',
+      'healthcard',
+      'prescriptions',
+      'notifications'
+    ];
+
+    if (tab && validTabs.includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -58,7 +71,9 @@ export const PatientDashboard: React.FC = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<number | null>(null);
   const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
   const [availableSlots, setAvailableSlots] = useState<{ slot: string; is_booked: boolean }[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [symptoms, setSymptoms] = useState<string>('');
@@ -76,21 +91,28 @@ export const PatientDashboard: React.FC = () => {
         api.departments.getAll(),
         api.doctors.getAll()
       ]);
+
       setAppointments(apptsData);
       setDepartments(deptsData);
       setDoctors(docsData);
 
-      // Find today's active appointment or nearest upcoming active appointment for live queue telemetry
+      // Find today's active appointment or nearest upcoming active appointment
       const todayStr = new Date().toISOString().split('T')[0];
-      const todayAppt = apptsData.find(a => a.appointment_date === todayStr && (a.status === 'confirmed' || a.status === 'pending'));
-      const activeAppt = todayAppt || apptsData.find(a => a.status === 'confirmed' || a.status === 'pending');
+      const todayAppt = apptsData.find(
+        a => a.appointment_date === todayStr &&
+          (a.status === 'confirmed' || a.status === 'pending')
+      );
+
+      const activeAppt = todayAppt || apptsData.find(
+        a => a.status === 'confirmed' || a.status === 'pending'
+      );
 
       if (activeAppt) {
         try {
           const queueData = await api.appointments.getQueueStatus(activeAppt.id);
           setActiveQueue(queueData);
         } catch (e) {
-          console.warn("Queue load error:", e);
+          console.warn('Queue load error:', e);
           setActiveQueue(null);
         }
       } else {
@@ -100,29 +122,38 @@ export const PatientDashboard: React.FC = () => {
       // Load patient health card & profile
       try {
         const myProfile = await api.patients.getMyProfile();
+
         if (myProfile && myProfile.id) {
           const cardData = await api.patients.getHealthCard(myProfile.id);
           setHealthCard(cardData);
+
           const prescData = await api.prescriptions.getByPatient(myProfile.id);
           setPrescriptions(prescData);
 
           // Populate edit modal fields with actual current data
           setEditFullName(cardData.full_name || user?.full_name || '');
           setEditPhone(cardData.phone || user?.phone_number || '');
-          setEditDOB(cardData.dob ? String(cardData.dob) : (myProfile.date_of_birth ? String(myProfile.date_of_birth) : ''));
+          setEditDOB(
+            cardData.dob
+              ? String(cardData.dob)
+              : (myProfile.date_of_birth ? String(myProfile.date_of_birth) : '')
+          );
           setEditGender(cardData.gender || myProfile.gender || 'Male');
           setEditBloodGroup(cardData.blood_group || myProfile.blood_group || '');
           setEditAddress(cardData.address || myProfile.address || '');
-          setEditEmergencyName(cardData.emergency_contact || myProfile.emergency_contact_name || '');
-          setEditEmergencyPhone(cardData.emergency_phone || myProfile.emergency_contact_phone || '');
+          setEditEmergencyName(
+            cardData.emergency_contact || myProfile.emergency_contact_name || ''
+          );
+          setEditEmergencyPhone(
+            cardData.emergency_phone || myProfile.emergency_contact_phone || ''
+          );
           setEditAllergies(cardData.allergies || myProfile.allergies || '');
         }
       } catch (err) {
-        console.warn("Could not load health card:", err);
+        console.warn('Could not load health card:', err);
       }
-
     } catch (err) {
-      console.error("Failed to load patient data:", err);
+      console.error('Failed to load patient data:', err);
     } finally {
       setLoading(false);
     }
@@ -135,6 +166,7 @@ export const PatientDashboard: React.FC = () => {
   const handleRefreshQueue = async (targetApptId?: number) => {
     setQueueRefreshing(true);
     setQueueError(null);
+
     try {
       if (targetApptId) {
         const qData = await api.appointments.getQueueStatus(targetApptId);
@@ -147,24 +179,27 @@ export const PatientDashboard: React.FC = () => {
         setActiveQueue(qData);
       }
     } catch (err: any) {
-      // If endpoint returns 404, activeQueue is null
       if (err.response?.status === 404) {
         setActiveQueue(null);
       } else {
-        setQueueError(err.response?.data?.detail || "Could not retrieve live queue status.");
+        setQueueError(
+          err.response?.data?.detail || 'Could not retrieve live queue status.'
+        );
       }
     } finally {
       setQueueRefreshing(false);
     }
   };
 
-  // Real-time polling for live queue telemetry (polls every 15s when activeQueue exists)
+  // Real-time polling for live queue telemetry
   useEffect(() => {
     if (!activeQueue) return;
 
     const interval = setInterval(async () => {
       try {
-        const queueData = await api.appointments.getQueueStatus(activeQueue.appointment_id);
+        const queueData = await api.appointments.getQueueStatus(
+          activeQueue.appointment_id
+        );
         setActiveQueue(queueData);
       } catch (e) {
         // Silently catch polling errors
@@ -183,10 +218,14 @@ export const PatientDashboard: React.FC = () => {
           setAvailableSlots(res.slots);
           setSelectedSlot(null);
         } catch (e) {
-          console.error("Error fetching slots:", e);
+          console.error('Error fetching slots:', e);
+          setAvailableSlots([]);
         }
+      } else {
+        setAvailableSlots([]);
       }
     };
+
     fetchSlots();
   }, [selectedDoctorId, selectedDate]);
 
@@ -211,7 +250,10 @@ export const PatientDashboard: React.FC = () => {
       setIsEditProfileOpen(false);
       await loadData();
     } catch (err: any) {
-      setEditProfileError(err.response?.data?.detail || "Failed to update profile. Please verify your details.");
+      setEditProfileError(
+        err.response?.data?.detail ||
+        'Failed to update profile. Please verify your details.'
+      );
     } finally {
       setEditProfileSaving(false);
     }
@@ -219,13 +261,18 @@ export const PatientDashboard: React.FC = () => {
 
   const handleVerifyCardClick = async () => {
     if (!healthCard?.uhid) return;
+
     setVerifyModalOpen(true);
     setVerifyLoading(true);
+
     try {
       const data = await api.patients.verifyCard(healthCard.uhid);
       setVerifyData(data);
     } catch (e) {
-      setVerifyData({ valid: false, message: "UHID could not be verified." });
+      setVerifyData({
+        valid: false,
+        message: 'UHID could not be verified.'
+      });
     } finally {
       setVerifyLoading(false);
     }
@@ -233,11 +280,12 @@ export const PatientDashboard: React.FC = () => {
 
   const handleConfirmBooking = async () => {
     if (!selectedDoctorId || !selectedDeptId || !selectedDate || !selectedSlot) {
-      setBookingError("Please complete all steps to book your slot.");
+      setBookingError('Please complete all steps to book your slot.');
       return;
     }
 
     setBookingError(null);
+
     try {
       const appt = await api.appointments.book({
         doctor_id: selectedDoctorId,
@@ -247,24 +295,31 @@ export const PatientDashboard: React.FC = () => {
         symptoms: symptoms
       });
 
-      setBookingSuccess(`Appointment #${appt.id} successfully booked! Your token number is #${appt.queue_number}.`);
+      setBookingSuccess(
+        `Appointment #${appt.id} successfully booked! Your token number is #${appt.queue_number}.`
+      );
+
       setBookingStep(1);
+      setSelectedDeptId(null);
       setSelectedDoctorId(null);
       setSelectedSlot(null);
       setSymptoms('');
-      loadData();
+      await loadData();
     } catch (err: any) {
-      setBookingError(err.response?.data?.detail || "Booking failed. Please try another time slot.");
+      setBookingError(
+        err.response?.data?.detail ||
+        'Booking failed. Please try another time slot.'
+      );
     }
   };
 
   const handleCancelAppointment = async (apptId: number) => {
-    if (window.confirm("Are you sure you want to cancel this appointment?")) {
+    if (window.confirm('Are you sure you want to cancel this appointment?')) {
       try {
         await api.appointments.updateStatus(apptId, 'cancelled');
-        loadData();
+        await loadData();
       } catch (err: any) {
-        alert(err.response?.data?.detail || "Failed to cancel appointment");
+        alert(err.response?.data?.detail || 'Failed to cancel appointment');
       }
     }
   };
@@ -279,12 +334,14 @@ export const PatientDashboard: React.FC = () => {
           {/* Title Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Patient Health Portal</h1>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                Patient Health Portal
+              </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 Welcome, <strong>{user?.full_name}</strong>. Monitor your consultations, queue position, and Digital Health Card
               </p>
             </div>
-            
+
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsEditProfileOpen(true)}
@@ -307,10 +364,8 @@ export const PatientDashboard: React.FC = () => {
           {/* TAB 1: OVERVIEW & CARDS */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              
-              {/* Top Row: Authentic Digital Health Card & Live Queue Monitor */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                
+
                 {/* Authentic Digital Health Card */}
                 <div className="lg:col-span-6 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white rounded-3xl p-7 shadow-xl relative overflow-hidden flex flex-col justify-between border border-slate-700/60">
                   <div className="absolute top-0 right-0 -mr-10 -mt-10 w-40 h-40 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
@@ -326,10 +381,11 @@ export const PatientDashboard: React.FC = () => {
                           <span className="text-[10px] text-teal-400 font-mono tracking-widest uppercase">Verified Patient Record</span>
                         </div>
                       </div>
-                      
-                      <button 
+
+                      <button
                         onClick={handleVerifyCardClick}
-                        className="text-[10px] uppercase font-mono px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 rounded-lg font-bold border border-teal-500/40 transition-colors flex items-center gap-1"
+                        disabled={!healthCard?.uhid}
+                        className="text-[10px] uppercase font-mono px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 rounded-lg font-bold border border-teal-500/40 transition-colors flex items-center gap-1 disabled:opacity-50"
                         title="Click to view public verification certificate"
                       >
                         <QrCode className="w-3 h-3 text-teal-400" />
@@ -339,21 +395,25 @@ export const PatientDashboard: React.FC = () => {
 
                     <div className="space-y-1 mb-5">
                       <div className="text-[10px] uppercase font-mono tracking-wider text-slate-400">PATIENT NAME</div>
-                      <div className="text-xl font-extrabold tracking-tight text-white">{healthCard?.full_name || user?.full_name}</div>
-                      <div className="text-xs font-mono text-teal-300 font-bold tracking-wider">{healthCard?.uhid || 'Generating UHID...'}</div>
+                      <div className="text-xl font-extrabold tracking-tight text-white">
+                        {healthCard?.full_name || user?.full_name}
+                      </div>
+                      <div className="text-xs font-mono text-teal-300 font-bold tracking-wider">
+                        {healthCard?.uhid || 'Generating UHID...'}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-700/60 text-xs">
                       <div>
                         <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block">Blood Group</span>
                         <span className="font-bold text-teal-300 text-sm">
-                          {healthCard?.blood_group && healthCard.blood_group.trim() ? healthCard.blood_group : 'Not provided'}
+                          {healthCard?.blood_group?.trim() || 'Not provided'}
                         </span>
                       </div>
                       <div>
                         <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block">Gender</span>
                         <span className="font-bold text-white text-xs">
-                          {healthCard?.gender && healthCard.gender.trim() ? healthCard.gender : 'Not provided'}
+                          {healthCard?.gender?.trim() || 'Not provided'}
                         </span>
                       </div>
                       <div>
@@ -399,7 +459,7 @@ export const PatientDashboard: React.FC = () => {
                           <span className="text-[10px] text-slate-500">Real-time consultation chamber progression</span>
                         </div>
                       </div>
-                      
+
                       {activeQueue && (
                         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200/60 flex items-center gap-1">
                           <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
@@ -425,21 +485,23 @@ export const PatientDashboard: React.FC = () => {
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-slate-600 font-medium">Patients Ahead in Queue:</span>
                             <span className="font-bold text-slate-900">
-                              {activeQueue.patients_ahead === 0 ? "You are next in turn!" : `${activeQueue.patients_ahead} Patients ahead`}
+                              {activeQueue.patients_ahead === 0 ? 'You are next in turn!' : `${activeQueue.patients_ahead} Patients ahead`}
                             </span>
                           </div>
-                          
+
                           <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden border border-slate-200/80">
-                            <div 
+                            <div
                               className="bg-teal-600 h-full rounded-full transition-all duration-700"
-                              style={{ width: `${Math.min(100, Math.max(15, 100 - activeQueue.patients_ahead * 20))}%` }}
+                              style={{
+                                width: `${Math.min(100, Math.max(15, 100 - activeQueue.patients_ahead * 20))}%`
+                              }}
                             ></div>
                           </div>
-                          
+
                           <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
                             <span className="truncate pr-2">Doctor: <strong>{activeQueue.doctor_name}</strong></span>
                             <span className="font-bold text-teal-700 shrink-0">
-                              {activeQueue.patients_ahead === 0 ? "Ready for Chamber" : `Est. Wait: ~${activeQueue.estimated_wait_minutes} mins`}
+                              {activeQueue.patients_ahead === 0 ? 'Ready for Chamber' : `Est. Wait: ~${activeQueue.estimated_wait_minutes} mins`}
                             </span>
                           </div>
                         </div>
@@ -470,12 +532,14 @@ export const PatientDashboard: React.FC = () => {
                       <Activity className="w-3.5 h-3.5 text-teal-600" />
                       <span>Queue updates automatically from physician chambers</span>
                     </span>
-                    <button onClick={loadData} className="text-teal-600 hover:underline flex items-center gap-1 text-[10px]">
+                    <button
+                      onClick={loadData}
+                      className="text-teal-600 hover:underline flex items-center gap-1 text-[10px]"
+                    >
                       <RefreshCw className="w-2.5 h-2.5" /> Refresh
                     </button>
                   </div>
                 </div>
-
               </div>
 
               {/* My Scheduled Appointments Table */}
@@ -534,12 +598,14 @@ export const PatientDashboard: React.FC = () => {
                               <div className="text-[10px] text-slate-500">{appt.time_slot}</div>
                             </td>
                             <td className="p-4">
-                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
-                                appt.status === 'completed' ? 'bg-emerald-100 text-emerald-800' :
-                                appt.status === 'confirmed' ? 'bg-teal-100 text-teal-800' :
-                                appt.status === 'cancelled' ? 'bg-rose-100 text-rose-800' :
-                                'bg-amber-100 text-amber-800'
-                              }`}>
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider ${appt.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : appt.status === 'confirmed'
+                                    ? 'bg-teal-100 text-teal-800'
+                                    : appt.status === 'cancelled'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                }`}>
                                 {appt.status}
                               </span>
                             </td>
@@ -552,6 +618,7 @@ export const PatientDashboard: React.FC = () => {
                                   Cancel
                                 </button>
                               )}
+
                               {appt.status === 'completed' && (
                                 <button
                                   onClick={async () => {
@@ -559,7 +626,7 @@ export const PatientDashboard: React.FC = () => {
                                       const rx = await api.prescriptions.getByAppointment(appt.id);
                                       setViewPrescription(rx);
                                     } catch (e) {
-                                      alert("Prescription pending generation by doctor");
+                                      alert('Prescription pending generation by doctor');
                                     }
                                   }}
                                   className="px-3 py-1 text-[11px] font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 rounded-lg transition-colors"
@@ -575,7 +642,6 @@ export const PatientDashboard: React.FC = () => {
                   </div>
                 )}
               </div>
-
             </div>
           )}
 
@@ -593,7 +659,9 @@ export const PatientDashboard: React.FC = () => {
                     <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
                     <span>{bookingSuccess}</span>
                   </div>
-                  <button onClick={() => setBookingSuccess(null)}><X className="w-4 h-4" /></button>
+                  <button onClick={() => setBookingSuccess(null)}>
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               )}
 
@@ -603,7 +671,9 @@ export const PatientDashboard: React.FC = () => {
                     <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
                     <span>{bookingError}</span>
                   </div>
-                  <button onClick={() => setBookingError(null)}><X className="w-4 h-4" /></button>
+                  <button onClick={() => setBookingError(null)}>
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               )}
 
@@ -622,6 +692,7 @@ export const PatientDashboard: React.FC = () => {
               {bookingStep === 1 && (
                 <div className="space-y-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Choose Specialty Department</h4>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {departments.map((dept) => (
                       <button
@@ -629,13 +700,14 @@ export const PatientDashboard: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setSelectedDeptId(dept.id);
+                          setSelectedDoctorId(null);
+                          setSelectedSlot(null);
                           setBookingStep(2);
                         }}
-                        className={`p-4 rounded-2xl border text-left transition-all ${
-                          selectedDeptId === dept.id
+                        className={`p-4 rounded-2xl border text-left transition-all ${selectedDeptId === dept.id
                             ? 'border-teal-600 bg-teal-50/60 shadow-sm'
                             : 'border-slate-200 hover:border-teal-400 hover:bg-slate-50'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-bold text-sm text-slate-900">{dept.name}</span>
@@ -653,7 +725,10 @@ export const PatientDashboard: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Choose Specialist Doctor</h4>
-                    <button onClick={() => setBookingStep(1)} className="text-xs text-teal-600 font-semibold hover:underline">
+                    <button
+                      onClick={() => setBookingStep(1)}
+                      className="text-xs text-teal-600 font-semibold hover:underline"
+                    >
                       ← Back to Departments
                     </button>
                   </div>
@@ -669,21 +744,21 @@ export const PatientDashboard: React.FC = () => {
                             setSelectedDoctorId(doc.id);
                             setBookingStep(3);
                           }}
-                          className={`p-4 rounded-2xl border text-left transition-all ${
-                            selectedDoctorId === doc.id
+                          className={`p-4 rounded-2xl border text-left transition-all ${selectedDoctorId === doc.id
                               ? 'border-teal-600 bg-teal-50/60 shadow-sm'
                               : 'border-slate-200 hover:border-teal-400 hover:bg-slate-50'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center space-x-3 mb-2">
                             <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
-                              {doc.user?.full_name.charAt(3) || 'D'}
+                              {(doc.user?.full_name || 'Doctor').charAt(0).toUpperCase()}
                             </div>
                             <div>
-                              <div className="font-bold text-sm text-slate-900">{doc.user?.full_name}</div>
+                              <div className="font-bold text-sm text-slate-900">{doc.user?.full_name || 'Doctor'}</div>
                               <div className="text-xs text-teal-600 font-medium">{doc.specialization}</div>
                             </div>
                           </div>
+
                           <div className="text-[11px] text-slate-500 space-y-0.5 pt-2 border-t border-slate-100">
                             <div>Experience: <strong>{doc.experience_years}+ Years</strong></div>
                             <div>Consultation Fee: <strong>₹{doc.consultation_fee}</strong></div>
@@ -691,6 +766,14 @@ export const PatientDashboard: React.FC = () => {
                         </button>
                       ))}
                   </div>
+
+                  {doctors.filter(d => selectedDeptId ? d.department_id === selectedDeptId : true).length === 0 && (
+                    <div className="text-center py-10 bg-slate-50 rounded-2xl border border-slate-200">
+                      <Stethoscope className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                      <p className="text-sm font-semibold text-slate-700">No doctors available</p>
+                      <p className="text-xs text-slate-500 mt-1">Please choose another department.</p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -699,7 +782,10 @@ export const PatientDashboard: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Select Date and Time Slot</h4>
-                    <button onClick={() => setBookingStep(2)} className="text-xs text-teal-600 font-semibold hover:underline">
+                    <button
+                      onClick={() => setBookingStep(2)}
+                      className="text-xs text-teal-600 font-semibold hover:underline"
+                    >
                       ← Back to Doctors
                     </button>
                   </div>
@@ -717,6 +803,7 @@ export const PatientDashboard: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-2">Available Consultation Slots</label>
+
                     {availableSlots.length > 0 ? (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {availableSlots.map((s, idx) => (
@@ -725,13 +812,12 @@ export const PatientDashboard: React.FC = () => {
                             type="button"
                             disabled={s.is_booked}
                             onClick={() => setSelectedSlot(s.slot)}
-                            className={`py-2 px-3 text-xs rounded-xl border font-semibold transition-all ${
-                              s.is_booked 
+                            className={`py-2 px-3 text-xs rounded-xl border font-semibold transition-all ${s.is_booked
                                 ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed line-through'
                                 : selectedSlot === s.slot
-                                ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500 hover:bg-teal-50/50'
-                            }`}
+                                  ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500 hover:bg-teal-50/50'
+                              }`}
                           >
                             {s.slot}
                           </button>
@@ -762,7 +848,10 @@ export const PatientDashboard: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Review Booking Details</h4>
-                    <button onClick={() => setBookingStep(3)} className="text-xs text-teal-600 font-semibold hover:underline">
+                    <button
+                      onClick={() => setBookingStep(3)}
+                      className="text-xs text-teal-600 font-semibold hover:underline"
+                    >
                       ← Back to Slots
                     </button>
                   </div>
@@ -809,86 +898,122 @@ export const PatientDashboard: React.FC = () => {
                   </div>
                 </div>
               )}
-
             </div>
           )}
-
           {/* TAB 3: DIGITAL HEALTH CARD FULL VIEW */}
-          {activeTab === 'healthcard' && healthCard && (
+          {activeTab === 'healthcard' && (
             <div className="max-w-xl mx-auto space-y-4">
-              <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white rounded-3xl p-8 shadow-2xl relative overflow-hidden space-y-6 border border-slate-700">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-700">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center font-bold text-white shadow-md">
-                      <Activity className="w-6 h-6" />
+              {healthCard ? (
+                <>
+                  <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white rounded-3xl p-8 shadow-2xl relative overflow-hidden space-y-6 border border-slate-700">
+                    <div className="flex items-center justify-between pb-4 border-b border-slate-700">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center font-bold text-white shadow-md">
+                          <Activity className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <span className="text-lg font-black tracking-tight text-white">CareHealth Point</span>
+                          <p className="text-[10px] text-teal-400 font-mono tracking-widest uppercase">SMART PATIENT HEALTH CARD</p>
+                        </div>
+                      </div>
+                      <div className="px-3 py-1 bg-teal-500/20 text-teal-300 rounded-full text-xs font-mono font-bold border border-teal-500/30">
+                        {healthCard.uhid}
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-lg font-black tracking-tight text-white">CareHealth Point</span>
-                      <p className="text-[10px] text-teal-400 font-mono tracking-widest uppercase">SMART PATIENT HEALTH CARD</p>
+
+                    <div className="grid grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Patient Name</span>
+                        <span className="text-base font-bold text-white">{healthCard.full_name}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Blood Group</span>
+                        <span className="text-base font-bold text-teal-400">{healthCard.blood_group || 'Not provided'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Date of Birth</span>
+                        <span className="font-semibold text-white">{healthCard.dob ? String(healthCard.dob) : 'Not provided'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Gender</span>
+                        <span className="font-semibold text-white">{healthCard.gender || 'Not provided'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Registered Phone</span>
+                        <span className="font-semibold text-white">{healthCard.phone || 'Not provided'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Known Allergies</span>
+                        <span className="font-semibold text-rose-300">{healthCard.allergies || 'None'}</span>
+                      </div>
+                    </div>
+
+                    {healthCard.address && (
+                      <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 text-xs">
+                        <span className="text-slate-400 text-[10px] uppercase tracking-wider block mb-0.5">Residential Address</span>
+                        <span className="text-slate-200">{healthCard.address}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-4 border-t border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Issued by CareHealth Hospital Network</span>
+                      <span className="font-mono text-teal-400">Total Visits: {healthCard.total_visits}</span>
                     </div>
                   </div>
-                  <div className="px-3 py-1 bg-teal-500/20 text-teal-300 rounded-full text-xs font-mono font-bold border border-teal-500/30">
-                    {healthCard.uhid}
+
+                  <div className="flex items-center justify-center gap-3 flex-wrap">
+                    <button
+                      onClick={() => setIsEditProfileOpen(true)}
+                      className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 shadow-sm inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Edit Card Details</span>
+                    </button>
+
+                    <button
+                      onClick={handleVerifyCardClick}
+                      className="px-4 py-2 bg-teal-50 border border-teal-200 text-teal-800 rounded-xl text-xs font-semibold hover:bg-teal-100 shadow-sm inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <QrCode className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Verify UHID Certificate</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center shadow-sm space-y-5">
+                  <div className="w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 mx-auto flex items-center justify-center">
+                    <CreditCard className="w-8 h-8" />
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Digital Health Card Not Available
+                    </h3>
+                    <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+                      Your digital health card could not be loaded. Please refresh your health records or update your profile details.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      onClick={loadData}
+                      disabled={loading}
+                      className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm disabled:opacity-50 transition-colors"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                      {loading ? 'Refreshing...' : 'Refresh Health Card'}
+                    </button>
+
+                    <button
+                      onClick={() => setIsEditProfileOpen(true)}
+                      className="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-teal-600" />
+                      Update Profile Details
+                    </button>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Patient Name</span>
-                    <span className="text-base font-bold text-white">{healthCard.full_name}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Blood Group</span>
-                    <span className="text-base font-bold text-teal-400">{healthCard.blood_group || 'Not provided'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Date of Birth</span>
-                    <span className="font-semibold text-white">{healthCard.dob ? String(healthCard.dob) : 'Not provided'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Gender</span>
-                    <span className="font-semibold text-white">{healthCard.gender || 'Not provided'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Registered Phone</span>
-                    <span className="font-semibold text-white">{healthCard.phone || 'Not provided'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block">Known Allergies</span>
-                    <span className="font-semibold text-rose-300">{healthCard.allergies || 'None'}</span>
-                  </div>
-                </div>
-
-                {healthCard.address && (
-                  <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 text-xs">
-                    <span className="text-slate-400 text-[10px] uppercase tracking-wider block mb-0.5">Residential Address</span>
-                    <span className="text-slate-200">{healthCard.address}</span>
-                  </div>
-                )}
-
-                <div className="pt-4 border-t border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Issued by CareHealth Hospital Network</span>
-                  <span className="font-mono text-teal-400">Total Visits: {healthCard.total_visits}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  onClick={() => setIsEditProfileOpen(true)}
-                  className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 shadow-sm inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-teal-600" />
-                  <span>Edit Card Details</span>
-                </button>
-
-                <button
-                  onClick={handleVerifyCardClick}
-                  className="px-4 py-2 bg-teal-50 border border-teal-200 text-teal-800 rounded-xl text-xs font-semibold hover:bg-teal-100 shadow-sm inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <QrCode className="w-3.5 h-3.5 text-teal-600" />
-                  <span>Verify UHID Certificate</span>
-                </button>
-              </div>
+              )}
             </div>
           )}
 
@@ -905,7 +1030,9 @@ export const PatientDashboard: React.FC = () => {
                       <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
                         <div>
                           <span className="font-bold text-slate-900 text-sm">{p.doctor_name}</span>
-                          <span className="text-xs text-slate-500 ml-2">Diagnosis: <strong className="text-teal-700">{p.diagnosis}</strong></span>
+                          <span className="text-xs text-slate-500 ml-2">
+                            Diagnosis: <strong className="text-teal-700">{p.diagnosis}</strong>
+                          </span>
                         </div>
                         <span className="text-[11px] font-mono text-slate-400">{p.created_at?.split('T')[0]}</span>
                       </div>
@@ -942,10 +1069,13 @@ export const PatientDashboard: React.FC = () => {
                       )}
                     </div>
                   ))}
+
                   {prescriptions.length === 0 && (
                     <div className="py-12 text-center text-slate-400 space-y-2">
                       <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-xs">No prescriptions recorded yet. Completed appointments with doctors will generate official digital prescriptions.</p>
+                      <p className="text-xs">
+                        No prescriptions recorded yet. Completed appointments with doctors will generate official digital prescriptions.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -956,8 +1086,6 @@ export const PatientDashboard: React.FC = () => {
           {/* TAB 5: LIVE QUEUE TRACKER */}
           {activeTab === 'queue' && (
             <div className="space-y-6">
-              
-              {/* Header Strip with Live Badge & Refresh Button */}
               <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -990,7 +1118,6 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Error Alert */}
               {queueError && (
                 <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2 shadow-sm">
                   <div className="flex items-center gap-2">
@@ -1006,38 +1133,36 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* Multiple Appointments Selector Pill Bar */}
               {appointments.filter(a => a.status === 'confirmed' || a.status === 'pending').length > 1 && (
                 <div className="bg-slate-100/80 p-2 rounded-2xl flex items-center gap-2 overflow-x-auto text-xs border border-slate-200">
                   <span className="text-slate-500 font-semibold pl-2 whitespace-nowrap">Select Appointment:</span>
-                  {appointments.filter(a => a.status === 'confirmed' || a.status === 'pending').map((a) => {
-                    const isSelected = activeQueue?.appointment_id === a.id;
-                    return (
-                      <button
-                        key={a.id}
-                        onClick={() => handleRefreshQueue(a.id)}
-                        className={`px-3 py-1.5 rounded-xl font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                          isSelected 
-                            ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/30' 
-                            : 'bg-white text-slate-700 hover:bg-slate-200 border border-slate-200'
-                        }`}
-                      >
-                        <span>Token #{a.queue_number}</span>
-                        <span className="opacity-80">({a.doctor_name?.replace('Dr. ', '')})</span>
-                      </button>
-                    );
-                  })}
+                  {appointments
+                    .filter(a => a.status === 'confirmed' || a.status === 'pending')
+                    .map((a) => {
+                      const isSelected = activeQueue?.appointment_id === a.id;
+
+                      return (
+                        <button
+                          key={a.id}
+                          onClick={() => handleRefreshQueue(a.id)}
+                          className={`px-3 py-1.5 rounded-xl font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${isSelected
+                              ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/30'
+                              : 'bg-white text-slate-700 hover:bg-slate-200 border border-slate-200'
+                            }`}
+                        >
+                          <span>Token #{a.queue_number}</span>
+                          <span className="opacity-80">({a.doctor_name?.replace('Dr. ', '')})</span>
+                        </button>
+                      );
+                    })}
                 </div>
               )}
 
-              {/* Active Queue Display */}
               {activeQueue ? (
                 <div className="space-y-6">
-                  {/* Hero Chamber Card */}
                   <div className="bg-white rounded-3xl border border-slate-200 p-7 lg:p-8 shadow-sm space-y-6 relative overflow-hidden">
                     <div className="absolute top-0 right-0 -mr-16 -mt-16 w-56 h-56 rounded-full bg-teal-500/5 blur-3xl pointer-events-none"></div>
 
-                    {/* Top Row: Doctor Info & Appointment Slot */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
                       <div className="flex items-center gap-3.5">
                         <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner">
@@ -1065,7 +1190,6 @@ export const PatientDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Big Numbers Grid */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                       <div className="p-4 bg-teal-50/70 border border-teal-200/80 rounded-2xl">
                         <span className="text-[10px] font-bold text-teal-900 uppercase tracking-wider block mb-1">Your Token #</span>
@@ -1085,36 +1209,35 @@ export const PatientDashboard: React.FC = () => {
                           {activeQueue.patients_ahead}
                         </span>
                         <span className="text-[10px] font-medium block mt-1 text-slate-500">
-                          {activeQueue.patients_ahead === 0 ? "You're next in turn!" : "Waiting in lounge"}
+                          {activeQueue.patients_ahead === 0 ? "You're next in turn!" : 'Waiting in lounge'}
                         </span>
                       </div>
 
                       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Est. Waiting Time</span>
                         <span className="text-4xl font-black text-slate-900 font-mono">
-                          {activeQueue.patients_ahead === 0 ? "0" : `~${activeQueue.estimated_wait_minutes}`}
+                          {activeQueue.patients_ahead === 0 ? '0' : `~${activeQueue.estimated_wait_minutes}`}
                         </span>
                         <span className="text-[10px] font-medium block mt-1 text-slate-500">
-                          {activeQueue.patients_ahead === 0 ? "Please approach door" : "Minutes estimated"}
+                          {activeQueue.patients_ahead === 0 ? 'Please approach door' : 'Minutes estimated'}
                         </span>
                       </div>
                     </div>
 
-                    {/* Visual Queue Progress Indicator / Stepper */}
                     <div className="space-y-3 pt-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-slate-800">Chamber Queue Progression</span>
                         <span className="font-semibold text-teal-700">
-                          {activeQueue.patients_ahead === 0 
-                            ? "Status: Ready for Consultation" 
+                          {activeQueue.patients_ahead === 0
+                            ? 'Status: Ready for Consultation'
                             : activeQueue.current_serving_number === activeQueue.queue_number
-                            ? "Status: Currently Inside Chamber"
-                            : `Status: Position #${activeQueue.patients_ahead + 1} in Waiting Line`}
+                              ? 'Status: Currently Inside Chamber'
+                              : `Status: Position #${activeQueue.patients_ahead + 1} in Waiting Line`}
                         </span>
                       </div>
 
                       <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
-                        <div 
+                        <div
                           className="h-full rounded-full bg-gradient-to-r from-teal-500 via-teal-600 to-emerald-500 transition-all duration-700 shadow-sm"
                           style={{
                             width: `${Math.min(100, Math.max(15, Math.round((activeQueue.current_serving_number / (activeQueue.queue_number || 1)) * 100)))}%`
@@ -1122,7 +1245,6 @@ export const PatientDashboard: React.FC = () => {
                         ></div>
                       </div>
 
-                      {/* 4 Step Milestones */}
                       <div className="grid grid-cols-4 gap-2 pt-2 text-center text-[11px]">
                         <div className="flex flex-col items-center">
                           <span className="w-6 h-6 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs mb-1">✓</span>
@@ -1131,9 +1253,8 @@ export const PatientDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-col items-center">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${
-                            activeQueue.patients_ahead > 0 ? 'bg-teal-600 text-white animate-pulse' : 'bg-slate-200 text-slate-600'
-                          }`}>
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${activeQueue.patients_ahead > 0 ? 'bg-teal-600 text-white animate-pulse' : 'bg-slate-200 text-slate-600'
+                            }`}>
                             2
                           </span>
                           <span className="font-semibold text-slate-900">Lounge Waiting</span>
@@ -1141,9 +1262,8 @@ export const PatientDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-col items-center">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${
-                            activeQueue.patients_ahead === 0 ? 'bg-emerald-600 text-white animate-bounce' : 'bg-slate-200 text-slate-600'
-                          }`}>
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${activeQueue.patients_ahead === 0 ? 'bg-emerald-600 text-white animate-bounce' : 'bg-slate-200 text-slate-600'
+                            }`}>
                             3
                           </span>
                           <span className="font-semibold text-slate-900">Door Call</span>
@@ -1151,9 +1271,8 @@ export const PatientDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-col items-center">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${
-                            activeQueue.status === 'completed' ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-600'
-                          }`}>
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs mb-1 ${activeQueue.status === 'completed' ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-600'
+                            }`}>
                             4
                           </span>
                           <span className="font-semibold text-slate-900">Consultation</span>
@@ -1162,7 +1281,6 @@ export const PatientDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Patient Guidance Strip */}
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-2 text-slate-600">
                         <CheckCircle className="w-4 h-4 text-teal-600 shrink-0" />
@@ -1175,11 +1293,9 @@ export const PatientDashboard: React.FC = () => {
                         View Digital Health Card →
                       </button>
                     </div>
-
                   </div>
                 </div>
               ) : (
-                /* Empty State Screen when no active queue */
                 <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-sm space-y-6">
                   <div className="w-20 h-20 rounded-3xl bg-teal-50 text-teal-600 mx-auto flex items-center justify-center shadow-inner">
                     <Clock className="w-10 h-10 text-teal-600" />
@@ -1188,8 +1304,8 @@ export const PatientDashboard: React.FC = () => {
                   <div className="max-w-md mx-auto space-y-2">
                     <h3 className="text-xl font-bold text-slate-900">No Active Queue Found</h3>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      You currently do not have an active outpatient appointment in the chamber queue today. 
-                      Once you schedule an appointment with our clinical specialists, your live token position, 
+                      You currently do not have an active outpatient appointment in the chamber queue today.
+                      Once you schedule an appointment with our clinical specialists, your live token position,
                       current serving chamber number, and estimated waiting time will appear here automatically.
                     </p>
                   </div>
@@ -1207,7 +1323,7 @@ export const PatientDashboard: React.FC = () => {
                       onClick={() => setActiveTab('overview')}
                       className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
                     >
-                      <span>View Health Records</span>
+                      View Health Records
                     </button>
 
                     <button
@@ -1215,12 +1331,11 @@ export const PatientDashboard: React.FC = () => {
                       className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Check Again</span>
+                      Check Again
                     </button>
                   </div>
                 </div>
               )}
-
             </div>
           )}
 
@@ -1255,7 +1370,7 @@ export const PatientDashboard: React.FC = () => {
                 <Edit3 className="w-5 h-5 text-teal-600" />
                 <h3 className="font-bold text-slate-900 text-base">Edit Patient Profile & Health Card</h3>
               </div>
-              <button 
+              <button
                 onClick={() => setIsEditProfileOpen(false)}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors"
               >
@@ -1400,7 +1515,7 @@ export const PatientDashboard: React.FC = () => {
                   disabled={editProfileSaving}
                   className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-semibold shadow-sm transition-all disabled:opacity-50"
                 >
-                  {editProfileSaving ? "Saving..." : "Save Changes"}
+                  {editProfileSaving ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -1417,7 +1532,7 @@ export const PatientDashboard: React.FC = () => {
                 <ShieldCheck className="w-5 h-5 text-teal-600" />
                 <h3 className="font-bold text-slate-900 text-sm">Official UHID Registry Verification</h3>
               </div>
-              <button 
+              <button
                 onClick={() => setVerifyModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500"
               >
@@ -1492,7 +1607,10 @@ export const PatientDashboard: React.FC = () => {
                 <h3 className="text-base font-bold text-slate-900">Official Electronic Prescription (Rx)</h3>
                 <p className="text-xs text-slate-500">Doctor: {viewPrescription.doctor_name}</p>
               </div>
-              <button onClick={() => setViewPrescription(null)} className="p-1 text-slate-400 hover:text-slate-600">
+              <button
+                onClick={() => setViewPrescription(null)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1521,7 +1639,9 @@ export const PatientDashboard: React.FC = () => {
               {viewPrescription.additional_advice && (
                 <div>
                   <div className="font-bold text-slate-800 mb-1">Dietary & Lifestyle Instructions:</div>
-                  <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600">{viewPrescription.additional_advice}</p>
+                  <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600">
+                    {viewPrescription.additional_advice}
+                  </p>
                 </div>
               )}
             </div>
@@ -1543,7 +1663,6 @@ export const PatientDashboard: React.FC = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

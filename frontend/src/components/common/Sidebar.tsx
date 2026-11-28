@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, Building2, Stethoscope, Users, CalendarCheck, 
+import {
+  LayoutDashboard, Building2, Stethoscope, Users, CalendarCheck,
   BarChart3, Bell, Clock, FileText, CreditCard, LogOut, Activity,
   UserCheck, ShieldCheck, DollarSign, HelpCircle, Settings, ChevronRight
 } from 'lucide-react';
@@ -42,9 +42,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, badge
       title: 'General',
       items: [
         { id: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-        { 
-          id: 'appointments', 
-          label: 'Appointments', 
+        {
+          id: 'appointments',
+          label: 'Appointments',
           icon: <CalendarCheck className="w-4 h-4" />,
           badge: badgeCounts?.appointments || undefined
         },
@@ -112,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, badge
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col h-[calc(100vh-4rem)] sticky top-16 select-none shrink-0 transition-all duration-300">
-      
+
       {/* Brand & User Mini Pill */}
       <div className="p-4 border-b border-slate-800/80 bg-slate-950/40">
         <div className="flex items-center space-x-3">
@@ -146,11 +146,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, badge
                 <button
                   key={item.id}
                   onClick={() => onTabChange(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all group ${
-                    isActive
-                      ? 'bg-teal-500 text-slate-950 shadow-md shadow-teal-500/20 font-bold'
-                      : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
-                  }`}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all group ${isActive
+                    ? 'bg-teal-500 text-slate-950 shadow-md shadow-teal-500/20 font-bold'
+                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className={`${isActive ? 'text-slate-950' : 'text-slate-400 group-hover:text-teal-400'} transition-colors`}>
@@ -161,9 +160,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, badge
 
                   <div className="flex items-center gap-1.5">
                     {item.badge !== undefined && (
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                        isActive ? 'bg-slate-950 text-teal-400' : 'bg-amber-400/90 text-slate-950'
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${isActive ? 'bg-slate-950 text-teal-400' : 'bg-amber-400/90 text-slate-950'
+                        }`}>
                         {item.badge}
                       </span>
                     )}
