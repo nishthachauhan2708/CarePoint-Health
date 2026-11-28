@@ -86,34 +86,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isDemoLoginAllowed = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== 'false';
 
   const quickLoginAs = async (role: UserRole) => {
-    // In production builds with demo login disabled, reject one-click authentication immediately
     if (!isDemoLoginAllowed) {
-      throw new Error("Unauthorized: One-click demo persona authentication is disabled in this environment.");
-    }
-
-    const roleEnvMap: Record<UserRole, { emailKey: keyof ImportMetaEnv; passKey: keyof ImportMetaEnv }> = {
-      admin: { emailKey: 'VITE_DEMO_ADMIN_EMAIL', passKey: 'VITE_DEMO_ADMIN_PASSWORD' },
-      doctor: { emailKey: 'VITE_DEMO_DOCTOR_EMAIL', passKey: 'VITE_DEMO_DOCTOR_PASSWORD' },
-      receptionist: { emailKey: 'VITE_DEMO_RECEPTIONIST_EMAIL', passKey: 'VITE_DEMO_RECEPTIONIST_PASSWORD' },
-      patient: { emailKey: 'VITE_DEMO_PATIENT_EMAIL', passKey: 'VITE_DEMO_PATIENT_PASSWORD' },
-    };
-
-    const mapping = roleEnvMap[role];
-    if (!mapping) {
-      throw new Error(`Demo login is not supported for role '${role}'.`);
-    }
-
-    const email = import.meta.env[mapping.emailKey];
-    const password = import.meta.env[mapping.passKey];
-
-    if (!email || !password) {
       throw new Error(
-        `Demo credentials for role '${role}' are not configured. Please set ${mapping.emailKey} and ${mapping.passKey} in your local environment.`
+        'Unauthorized: One-click demo persona authentication is disabled in this environment.'
       );
     }
 
-    await login(email, password);
+    const roleCredentials: Partial<
+      Record<UserRole, { email: string | undefined; password: string | undefined }>
+    > = {
+      admin: {
+        email: import.meta.env.VITE_DEMO_ADMIN_EMAIL,
+        password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD,
+      },
+      doctor: {
+        email: import.meta.env.VITE_DEMO_DOCTOR_EMAIL,
+        password: import.meta.env.VITE_DEMO_DOCTOR_PASSWORD,
+      },
+      receptionist: {
+        email: import.meta.env.VITE_DEMO_RECEPTIONIST_EMAIL,
+        password: import.meta.env.VITE_DEMO_RECEPTIONIST_PASSWORD,
+      },
+      patient: {
+        email: import.meta.env.VITE_DEMO_PATIENT_EMAIL,
+        password: import.meta.env.VITE_DEMO_PATIENT_PASSWORD,
+      },
+    };
+
+    const credentials = roleCredentials[role];
+
+    if (!credentials) {
+      throw new Error(`Demo login is not supported for role '${role}'.`);
+    }
+
+    const { email, password } = credentials;
+
+    if (!email?.trim() || !password) {
+      throw new Error(`Demo credentials for '${role}' are not configured.`);
+    }
+
+    await login(email.trim(), password);
   };
+
 
   return (
     <AuthContext.Provider value={{ user, token, isLoading, login, register, logout, quickLoginAs }}>
